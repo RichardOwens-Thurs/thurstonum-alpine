@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /Backend/
+Disallow: /learning-lesson-descriptions-snippet.html
+
+Sitemap: https://thurston-alpine.ch/sitemap.xml

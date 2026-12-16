@@ -1,0 +1,9 @@
+Thurston Alpine frontend v1.2.8 — calendar colour-coding by booking availability
+
+- Calendar days are green when nothing is booked, blue when a public (shared) session is booked, and red when a private session is booked (or the day is full).
+- Each day is filled left-to-right across the teaching day (09:00–12:00, 13:00–16:00) in half-hour blocks, so the amount of colour shows how much of the day is booked.
+- Each day shows a short status, e.g. "Public session available, see timeslots below." (EN/DE).
+- The selected day's status is repeated above the timeslots (visible on mobile, where day labels are hidden).
+- Adds a colour legend below the calendar. Past dates are greyed out and not selectable.
+- Colours describe the day's bookings and do not change with the selected session, group size or lesson preference.
+- Frontend only: uses the existing month availability fields (available, privateAvailable, sharedWithLevel). No backend change.

@@ -375,3 +375,30 @@ header{position:absolute;z-index:20;top:0;left:0;width:100%;color:#fff}.site-hea
     padding-bottom: 18px;
   }
 }
+
+/* Calendar colour-coding by booking availability (green = free, blue = public booking, red = private booking).
+   The day background is filled inline from script.js to show how much of the day is booked. */
+.day.free,.day.public,.day.private,.day.booked{box-shadow:inset 0 3px 0 var(--day-accent)}
+.day.free{--day-accent:#3f9a5e;color:#1f5a33}
+.day.public{--day-accent:#2f74c0;color:#164a82}
+.day.private,.day.booked{--day-accent:#c94a4a;color:#7f2424}
+.day.booked{cursor:default}
+.day.free .day-status,.day.public .day-status,.day.private .day-status,.day.booked .day-status{margin-top:12px;font-size:.66rem;letter-spacing:.02em;text-transform:none;line-height:1.35;color:inherit;font-weight:600}
+.day.free:hover,.day.public:hover,.day.private:hover{filter:brightness(.96)}
+.day.neutral{background:#f4f6f8;color:#53616b}
+.day.past{background:#fafaf9;color:#c0c3c1;cursor:default}
+.day.selected{outline:3px solid #17232d;outline-offset:-3px}
+.cal-legend{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;padding:14px 24px;border-top:1px solid var(--line);font-size:.74rem}
+.cal-legend-item{display:inline-flex;align-items:center;gap:8px}
+.cal-swatch{display:inline-block;width:14px;height:14px;border-radius:3px;border-top:3px solid}
+.cal-swatch.free{background:#e3f4e8;border-color:#3f9a5e}
+.cal-swatch.public{background:#dcebfb;border-color:#2f74c0}
+.cal-swatch.private{background:#fbe1e1;border-color:#c94a4a}
+.cal-legend-note{flex-basis:100%;margin:0;color:var(--stone);font-size:.7rem}
+@media(max-width:620px){.cal-legend{padding:12px 15px}}
+.slot-day-status{display:inline-block;margin:0 0 12px;padding:5px 10px;border-radius:4px;font-size:.74rem;font-weight:600;border-left:3px solid}
+.slot-day-status.free{background:#e3f4e8;border-color:#3f9a5e;color:#1f5a33}
+.slot-day-status.public{background:#dcebfb;border-color:#2f74c0;color:#164a82}
+.slot-day-status.private,.slot-day-status.booked{background:#fbe1e1;border-color:#c94a4a;color:#7f2424}
+/* SEO: lessons page uses an h1 for its main heading; keep the previous h2 look. */
+.lessons-overview h1.lessons-overview-title{font-size:clamp(2.2rem,4.5vw,4.1rem);color:#fff}
