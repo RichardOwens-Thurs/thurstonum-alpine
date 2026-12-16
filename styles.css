@@ -400,3 +400,5 @@ header{position:absolute;z-index:20;top:0;left:0;width:100%;color:#fff}.site-hea
 .slot-day-status.free{background:#e3f4e8;border-color:#3f9a5e;color:#1f5a33}
 .slot-day-status.public{background:#dcebfb;border-color:#2f74c0;color:#164a82}
 .slot-day-status.private,.slot-day-status.booked{background:#fbe1e1;border-color:#c94a4a;color:#7f2424}
+/* SEO: lessons page uses an h1 for its main heading; keep the previous h2 look. */
+.lessons-overview h1.lessons-overview-title{font-size:clamp(2.2rem,4.5vw,4.1rem);color:#fff}
