@@ -79,6 +79,10 @@ I18N.de.bookingPage.publicNote = 'In dieser gemeinsamen Session ist noch ein Pla
 I18N.de.bookingPage.privateFull = 'Diese Zeit kann nicht privat gebucht werden, da sie bereits belegt ist. Wähle eine andere Zeit oder eine gemeinsame Session.';
 I18N.de.bookingPage.holdExpired = 'Deine temporäre Reservierung ist abgelaufen. Bitte wähle erneut eine Zeit.';
 
+// Calendar colour-coding copy (green / blue / red day states).
+Object.assign(I18N.en.availability,{dayFree:'Available, see timeslots below.',dayPublic:'Public session available, see timeslots below.',dayPrivate:'Private session booked, other times below.',dayFull:'Fully booked.',shortPublic:'Public session available',shortPartial:'Some times available',legendFree:'No bookings',legendPublic:'Public session booked',legendPrivate:'Private session booked',legendNote:'Colour fills each day from morning to afternoon, showing how much of the day is booked.',bookedPercent:'booked'});
+Object.assign(I18N.de.availability,{dayFree:'Verfügbar, Zeiten siehe unten.',dayPublic:'Gemeinsame Session verfügbar, Zeiten siehe unten.',dayPrivate:'Private Session gebucht, weitere Zeiten unten.',dayFull:'Ausgebucht.',shortPublic:'Gemeinsame Session verfügbar',shortPartial:'Einige Zeiten verfügbar',legendFree:'Keine Buchungen',legendPublic:'Gemeinsame Session gebucht',legendPrivate:'Private Session gebucht',legendNote:'Die Farbe füllt jeden Tag vom Vormittag bis zum Nachmittag und zeigt, wie viel bereits gebucht ist.',bookedPercent:'gebucht'});
+
 let lang = localStorage.getItem('thurstonLang') || 'en';
 const API_BASE_URL = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
   ? 'http://localhost:8080'
@@ -152,42 +156,57 @@ function availableStarts(key){
 function hasSlotType(key,type,id){
  return allSlots(key).some(slot=>slot.type===type && (!id || slot.id===id));
 }
+// Calendar colour-coding: green = no bookings, blue = public (shared) booking,
+// red = private booking. The cell background is filled left-to-right across the
+// teaching day (09:00–12:00, 13:00–16:00) in half-hour blocks, so the amount of
+// colour shows how much of the day is already booked.
+const DAY_BLOCKS=(()=>{const blocks=[];[[9,12],[13,16]].forEach(([from,to])=>{for(let m=from*60;m<to*60;m+=30)blocks.push(m)});return blocks})();
+const BLOCK_RANK={free:0,public:1,'public-full':2,private:3};
+const DAY_FILL={free:'#e3f4e8',public:'#dcebfb','public-full':'#dcebfb',private:'#fbe1e1'};
+function slotBookingState(slot){
+ const joinable=slot.available!==false;
+ const privatelyFree=slot.privateAvailable===true || (!('privateAvailable' in slot) && !slot.sharedWithLevel && joinable);
+ if(privatelyFree)return 'free';
+ if(joinable)return 'public';
+ if(slot.sharedWithLevel)return 'public-full';
+ return 'private';
+}
+function dayBlockStates(data){
+ const hourly=(data.slots||[]).filter(slot=>slot.type==='1h' && /^\d{2}:\d{2}/.test(slot.label||''));
+ return DAY_BLOCKS.map(block=>{
+  // A half-hour block is covered by any 1-hour slot starting up to 30 minutes before it.
+  const covering=hourly.filter(slot=>{const start=timeToMinutes(slot.label.slice(0,5));return start<=block && start+60>=block+30;});
+  if(!covering.length)return 'private';
+  return covering.map(slotBookingState).reduce((best,state)=>BLOCK_RANK[state]<BLOCK_RANK[best]?state:best);
+ });
+}
+function dayFillGradient(states){
+ const width=100/states.length, stops=[];
+ states.forEach((state,i)=>{const colour=DAY_FILL[state];stops.push(`${colour} ${(i*width).toFixed(2)}%`,`${colour} ${((i+1)*width).toFixed(2)}%`);});
+ return `linear-gradient(90deg,${stops.join(',')})`;
+}
+function todayKey(){const now=new Date();return dateKey(now.getFullYear(),now.getMonth(),now.getDate());}
 function statusForDay(key){
  const data=getDayData(key);
- if(!data || data.loading)return {className:'neutral',label:t('availability.checking')};
- if(data.error)return {className:'neutral',label:t('availability.errorTitle')};
- // Keep calendar labels independent of the customer's selected session, group size,
- // and lesson preference. Actual start times remain filtered in the slot panel.
- if(sessionType==='five-day')return fiveDayIsAvailable(data)
-  ? {className:'neutral',label:t('availability.available')}
-  : {className:'neutral',label:t('availability.full')};
- const slots=(data.slots||[]);
- if(!slots.length)return {className:'neutral',label:t('availability.full')};
- const fullDay=slots.some(slot=>slot.type==='full-day');
- if(fullDay)return {className:'neutral',label:t('availability.available')};
- const morning=slots.some(slot=>slot.id==='half-am' || (slot.type==='1h' && Number(slot.label.slice(0,2))<12));
- const afternoon=slots.some(slot=>slot.id==='half-pm' || (slot.type==='1h' && Number(slot.label.slice(0,2))>=12));
- if(morning && afternoon)return {className:'neutral',label:`${t('availability.morning')} · ${t('availability.afternoon')}`};
- if(morning)return {className:'neutral',label:t('availability.morning')};
- if(afternoon)return {className:'neutral',label:t('availability.afternoon')};
- return {className:'neutral',label:t('availability.available')};
+ if(key<todayKey())return {className:'past',label:'',short:''};
+ if(!data || data.loading)return {className:'neutral',label:t('availability.checking'),short:t('availability.checking')};
+ if(data.error)return {className:'neutral',label:t('availability.errorTitle'),short:t('availability.errorTitle')};
+ // Colours and labels describe the day's bookings and stay independent of the
+ // customer's selected session, group size and lesson preference. Actual start
+ // times remain filtered in the slot panel below the calendar.
+ const states=dayBlockStates(data);
+ const count=state=>states.filter(s=>s===state).length;
+ const free=count('free'), publicOpen=count('public'), publicFull=count('public-full'), privateBooked=count('private');
+ const bookedPercent=Math.round((states.length-free)/states.length*100);
+ const base={fill:dayFillGradient(states),bookedPercent};
+ if(!free && !publicOpen)return {...base,className:'booked',label:t('availability.dayFull'),short:t('availability.full')};
+ if(privateBooked)return {...base,className:'private',label:publicOpen?t('availability.dayPublic'):t('availability.dayPrivate'),short:publicOpen?t('availability.shortPublic'):t('availability.shortPartial')};
+ if(publicOpen || publicFull)return {...base,className:'public',label:t('availability.dayPublic'),short:t('availability.shortPublic')};
+ return {...base,className:'free',label:t('availability.dayFree'),short:t('availability.available')};
 }
-(function ensureCalendarStatusColours(){
- if(document.querySelector('#ta-calendar-status-colours'))return;
- const style=document.createElement('style');style.id='ta-calendar-status-colours';
- // Calendar dates use one calm blue style; status words communicate the available windows.
- style.textContent='.day.neutral{background:#e7f2ff!important;border-color:#6ba8e8!important;color:#174c82!important}.day.selected{outline:3px solid #2477b9;outline-offset:1px}';
- document.head.appendChild(style);
-})();
 function reconcileSelectedDate(){
  if(selectedDate && !availableStarts(selectedDate).length){selectedDate=null;selectedSlot=null;}
 }
-(function ensureCalendarStatusColours(){
- if(document.querySelector('#ta-calendar-status-colours'))return;
- const style=document.createElement('style');style.id='ta-calendar-status-colours';
- style.textContent='.day.loading,.day.error{background:#e7f2ff!important;border-color:#6ba8e8!important;color:#174c82!important}.day.available,.day.partial{background:#e7f6ec!important;border-color:#62ad7b!important;color:#205b34!important}.day.booked{background:#fdeaea!important;border-color:#d97777!important;color:#842525!important}.day.selected{outline:3px solid #2477b9;outline-offset:1px}';
- document.head.appendChild(style);
-})();
 async function fetchMonthAvailabilityFor(year, monthIndex){
  const month=monthKey(year,monthIndex);
  const existing=availabilityData[month];
@@ -283,14 +302,15 @@ function renderCalendar(){
  for(let i=0;i<start;i++){const el=document.createElement('div');el.className='day muted';grid.appendChild(el)}
  for(let d=1;d<=days;d++){
   const key=dateKey(currentMonth.year,currentMonth.month,d), data=getDayData(key), status=statusForDay(key), el=document.createElement('div');
-  const selectable=!!(data && !data.loading && !data.error && availableStarts(key).length);
+  const selectable=!!(status.className!=='past' && data && !data.loading && !data.error && availableStarts(key).length);
   el.className=`day ${status.className}${selectedDate===key?' selected':''}`;
+  if(status.fill)el.style.background=status.fill;
   el.dataset.date=key;
   el.setAttribute('role','button');
   el.setAttribute('tabindex', selectable ? '0' : '-1');
   el.innerHTML=`<span class="day-number">${d}</span><span class="day-status">${status.label}</span>`;
   if(selectable){
-   el.setAttribute('aria-label',`${key} — ${status.label}`);
+   el.setAttribute('aria-label',`${key} — ${status.label}${status.bookedPercent?` (${status.bookedPercent}% ${t('availability.bookedPercent')})`:''}`);
    el.style.pointerEvents='auto';
    el.style.cursor='pointer';
    el.onclick=()=>selectDate(key);
@@ -496,7 +516,8 @@ function updateSlotPanel(){
    panel.innerHTML=`<div><div class="slot-heading"><div><h3>${dateLabel}</h3><p>${t('availability.full')}</p></div></div><p class="availability-note">${t('availability.noTimes')}</p></div>`;
    updateHiddenBookingFields();return;
  }
- panel.innerHTML=`<div><div class="slot-heading"><div><h3>${dateLabel}</h3><p>${sessionLabel()} · ${peopleLabel()} · CHF ${price()} (CHF ${pricePerPerson()} ${t('pricingPage.perPerson')})</p></div><span class="slot-duration">${sessionMeta[sessionType].hours} ${sessionMeta[sessionType].hours===1?t('availability.hourUnit'):t('availability.hoursUnit')}</span></div><div class="slots">${s.map(x=>`<button class="slot ${selectedSlot===x?'chosen':''}" data-slot="${x}">${x}</button>`).join('')}</div><p class="availability-note">${t('availability.liveNote')}</p></div><div><button class="btn" id="request-slot" ${selectedSlot?'':'disabled'}>${t('availability.request')}</button></div>`;
+ const dayStatus=statusForDay(selectedDate);
+ panel.innerHTML=`<div><p class="slot-day-status ${dayStatus.className}">${dayStatus.label}</p><div class="slot-heading"><div><h3>${dateLabel}</h3><p>${sessionLabel()} · ${peopleLabel()} · CHF ${price()} (CHF ${pricePerPerson()} ${t('pricingPage.perPerson')})</p></div><span class="slot-duration">${sessionMeta[sessionType].hours} ${sessionMeta[sessionType].hours===1?t('availability.hourUnit'):t('availability.hoursUnit')}</span></div><div class="slots">${s.map(x=>`<button class="slot ${selectedSlot===x?'chosen':''}" data-slot="${x}">${x}</button>`).join('')}</div><p class="availability-note">${t('availability.liveNote')}</p></div><div><button class="btn" id="request-slot" ${selectedSlot?'':'disabled'}>${t('availability.request')}</button></div>`;
  panel.querySelectorAll('.slot').forEach(b=>b.addEventListener('click',()=>{selectedSlot=b.dataset.slot;updateSlotPanel()}));
  const req=panel.querySelector('#request-slot');if(req)req.addEventListener('click',()=>{
   if(!selectedSlot)return;
@@ -629,7 +650,7 @@ async function renderAvailabilityPreview(){
  el.innerHTML=dates.map(key=>{
    const date=new Date(key+'T12:00:00');
    const label=date.toLocaleDateString(lang==='de'?'de-CH':'en-GB',{weekday:'short',day:'numeric',month:'short'});
-   return `<div class="availability-mini-date"><strong>${label}</strong><span>${statusForDay(key).label}</span></div>`;
+   return `<div class="availability-mini-date"><strong>${label}</strong><span>${statusForDay(key).short}</span></div>`;
  }).join('') || `<div class="availability-mini-date"><span>${t('availability.full')}</span></div>`;
 }
 applyLanguage();
