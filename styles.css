@@ -375,3 +375,6 @@ header{position:absolute;z-index:20;top:0;left:0;width:100%;color:#fff}.site-hea
     padding-bottom: 18px;
   }
 }
+
+/* SEO: lessons page uses an h1 for its main heading; keep the previous h2 look. */
+.lessons-overview h1.lessons-overview-title{font-size:clamp(2.2rem,4.5vw,4.1rem);color:#fff}
